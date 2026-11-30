@@ -40,28 +40,12 @@ function smMats() {
     joinery: mk('wood_peeling_paint_weathered', { roughness: 0.7 }), // devantures, volets, portes
     frame: M({ color: 0xf2efe8, roughness: 0.55, metalness: 0 }),     // menuiseries peintes en blanc
     glass: M({ color: 0x1b2328, roughness: 0.04, metalness: 0.0, envMapIntensity: 1.6 }),
-    shopGlass: M({ color: 0x15120f, roughness: 0.22, metalness: 0.0, envMapIntensity: 0.3, emissive: 0x2a1c0c, emissiveIntensity: 0.25 }),
     zinc: M({ color: 0x8d9497, roughness: 0.45, metalness: 0.6 }),
-    sign: M({ roughness: 0.6, metalness: 0, vertexColors: false }),
   };
-  SMM.glass.userData.envCap = 0.6; SMM.shopGlass.userData.envCap = 0.15; SMM.shopGlass.userData.sign = true;
-  SMM.sign.map = smSignAtlas();
+  SMM.glass.userData.envCap = 0.6;
   return SMM;
 }
 
-/* enseignes génériques (pas de vrais noms de commerces) : un atlas de 8 panneaux */
-const SM_SIGNS = ['BAR', 'CAFÉ', 'PUB', 'CRÊPERIE', 'BRASSERIE', 'CIDRERIE', 'TABAC', 'CAVE'];
-function smSignAtlas() {
-  const c = document.createElement('canvas'); c.width = 512; c.height = 512; const g = c.getContext('2d');
-  const bg = ['#1d3b2a', '#5a1a1a', '#1a2a4a', '#3b2a14', '#222', '#4a3a1a', '#2b1d3b', '#123b3b'];
-  for (let i = 0; i < 8; i++) {
-    const y = i * 64; g.fillStyle = bg[i]; g.fillRect(0, y, 512, 64);
-    g.strokeStyle = '#c9a457'; g.lineWidth = 3; g.strokeRect(6, y + 6, 500, 52);
-    g.fillStyle = '#e8cf8a'; g.font = '600 38px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.fillText(SM_SIGNS[i], 256, y + 34);
-  }
-  return canvasTex(c, true);
-}
 
 /* ---------- petit outillage géométrique ---------- */
 function smRand(seed) { let s = seed >>> 0 || 1; return () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296; }
@@ -90,7 +74,6 @@ function stMichelBuild(gb, t, rec, f, h, P, idx, kinds, fe, edgeHeightAt) {
   const shopC = SM_SHOP[(R() * SM_SHOP.length) | 0];
   const shutterC = SM_SHUTTER[(R() * SM_SHUTTER.length) | 0];
   const shutters = !timbered && R() < 0.6;
-  const signRow = (((seed >>> 0) * 2654435761) >>> 29) & 7; R();
   const wallMat = timbered ? S.infill : S.plaster, wallC = timbered ? infillC : plasterC;
 
   // point du monde : (u le long de l'arête, z hauteur, o décalage vers l'extérieur)
@@ -136,7 +119,7 @@ function stMichelBuild(gb, t, rec, f, h, P, idx, kinds, fe, edgeHeightAt) {
     gb.quad(revealMat, W(e, u1, za, 0), W(e, u1, za, -depth), W(e, u1, zb, -depth), W(e, u1, zb, 0), [0, za], [depth, za], [depth, zb], [0, zb], [-tu[0], 0, -tu[2]], revealC);
     gb.quad(revealMat, W(e, u0, zb, 0), W(e, u1, zb, 0), W(e, u1, zb, -depth), W(e, u0, zb, -depth), [u0, 0], [u1, 0], [u1, depth], [u0, depth], [0, -1, 0], revealC);
     gb.quad(revealMat, W(e, u0, za, 0), W(e, u1, za, 0), W(e, u1, za, -depth), W(e, u0, za, -depth), [u0, 0], [u1, 0], [u1, depth], [u0, depth], [0, 1, 0], revealC);
-    const g = opts.shop ? S.shopGlass : S.glass;
+    const g = S.glass;
     rect(g, e, u0, u1, za, zb, -depth, undefined, 1);
     if (opts.noFrame) return;
     const fm = opts.frameMat || S.frame, fc = opts.frameC, d = -depth + 0.03, fw = opts.fw || 0.06, w = u1 - u0, hgt = zb - za;
@@ -181,28 +164,26 @@ function stMichelBuild(gb, t, rec, f, h, P, idx, kinds, fe, edgeHeightAt) {
     const osmU = [];
     { const nx = ccw ? e[3] : -e[3], ny = ccw ? -e[2] : e[2];
       for (const p of t.smShops || []) { const dx = p[1] - e[0], dy = p[2] - e[1], u = dx * e[2] + dy * e[3], o = dx * nx + dy * ny; if (u > -1 && u < L + 1 && o > -8 && o < 6) osmU.push(u); } }
-    const shopHoles = [];
+    // pas de commerce inventé : sans commerce OSM, rez-de-chaussée d'habitation (porte + fenêtres)
+    const gfHoles = [], doorB = nb > 1 ? ((seed >>> 4) % nb) : 0;
     for (let b = 0; b < nb; b++) {
-      const c = (b + 0.5) * bw, hw = Math.min(bw / 2 - 0.3, 1.25);
-      if (hw < 0.4 || osmU.some(u => Math.abs(u - c) < hw + 3.2)) continue;
-      shopHoles.push([c - hw, c + hw, b === 0 && nb > 1 ? 0.0 : 0.45, GF - 0.85]);
+      const c = (b + 0.5) * bw;
+      if (osmU.some(u => Math.abs(u - c) < bw / 2 + 3.2)) continue;
+      if (b === doorB) { const hw = Math.min(bw / 2 - 0.3, 0.55); if (hw >= 0.4) gfHoles.push([c - hw, c + hw, 0, Math.min(2.4, GF - 0.9), true]); }
+      else { const hw = Math.min(bw / 2 - 0.3, ww / 2); if (hw >= 0.35 && GF - 0.95 - 1.0 > 0.8) gfHoles.push([c - hw, c + hw, 1.0, GF - 0.95, false]); }
     }
     const o0 = -recessGF;
-    wallBand(S.granite, e, 0, L, 0, GF - 0.75, shopHoles, o0, [0.95, 0.95, 0.95], 1.6);
-    // enseigne en bandeau au-dessus des vitrines
-    const sgU0 = 0.3, sgU1 = L - 0.3, r = signRow;
-    if (!osmU.length && shopHoles.length) {
-    const sa = ccw ? 0 : 1, sb = 1 - sa; // l'enseigne se lit de gauche à droite vue de la rue
-    gb.quad(S.sign, W(e, sgU0, GF - 0.72, o0 + 0.05), W(e, sgU1, GF - 0.72, o0 + 0.05), W(e, sgU1, GF - 0.18, o0 + 0.05), W(e, sgU0, GF - 0.18, o0 + 0.05),
-      [sa, 1 - (r + 1) / 8], [sb, 1 - (r + 1) / 8], [sb, 1 - r / 8], [sa, 1 - r / 8], NRM(e));
-    box(S.joinery, e, sgU0 - 0.05, sgU1 + 0.05, GF - 0.78, GF - 0.72, o0, o0 + 0.09, shopC, 1);
-    box(S.joinery, e, sgU0 - 0.05, sgU1 + 0.05, GF - 0.18, GF - 0.1, o0, o0 + 0.09, shopC, 1);
-    }
+    wallBand(S.granite, e, 0, L, 0, GF - 0.75, gfHoles, o0, [0.95, 0.95, 0.95], 1.6);
     rect(wallMat, e, 0, L, GF - 0.75, GF, o0, wallC, 2);
-    for (const [u0, u1, za, zb] of shopHoles) {
-      const door = za === 0;
-      window_(e, u0, u1, za, zb, 0.32, S.joinery, shopC, { shop: true, frameMat: S.joinery, frameC: shopC, fw: 0.09 });
-      if (!door) box(S.granite, e, u0 - 0.04, u1 + 0.04, za - 0.06, za, o0, o0 + 0.06, [0.85, 0.85, 0.85], 1);
+    for (const [u0, u1, za, zb, door] of gfHoles) {
+      if (door) {
+        window_(e, u0, u1, za, zb, 0.3 + recessGF, S.granite, [0.85, 0.85, 0.85], { noFrame: true });
+        rect(S.joinery, e, u0, u1, za, zb - 0.5, -0.28 - recessGF, shopC, 1);           // vantail plein
+        box(S.joinery, e, u0, u1, zb - 0.5, zb - 0.44, -0.3 - recessGF, -0.24 - recessGF, shopC, 1); // imposte vitrée au-dessus
+      } else {
+        window_(e, u0, u1, za, zb, 0.26 + recessGF, S.granite, [0.85, 0.85, 0.85], {});
+        box(S.granite, e, u0 - 0.06, u1 + 0.06, za - 0.07, za, o0, o0 + 0.07, [0.85, 0.85, 0.85], 1);
+      }
     }
     if (recessGF > 0) { // sous-face de l'encorbellement et sablière sur consoles
       gb.quad(S.timber, W(e, 0, GF, o0), W(e, L, GF, o0), W(e, L, GF, 0.02), W(e, 0, GF, 0.02), [0, 0], [L, 0], [L, 0.3], [0, 0.3], [0, -1, 0], timberC);
