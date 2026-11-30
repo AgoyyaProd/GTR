@@ -1,0 +1,1 @@
+Textures de la rue Saint-Michel (Poly Haven, licence CC0, 1k) : medieval_wood (pans de bois), clay_plaster, damaged_plaster, painted_plaster_wall (hourdis et enduits), granite_wall (rez-de-chaussée en granit), plaster_stone_wall_01 (pierre enduite), wood_peeling_paint_weathered (devantures et menuiseries).
