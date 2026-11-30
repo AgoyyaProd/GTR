@@ -597,7 +597,9 @@ function addLodBuilding(gb, t, rec, R, force) {
     buildHall(gb, t, f, wt || h, h); } else t.obs.add(...polyBox(f), { p: f, b: polyBox(f), h });
   const P = q => [ox + v[q * 3] / 10, v[q * 3 + 2] / 10, -(oy + v[q * 3 + 1] / 10)];
   const photo = rec.uv && rec.a !== undefined && t.atlas && t.atlas[rec.a];
-  if (photo) {
+  /* Rue Saint-Michel : bâtiments reconstruits pièce par pièce (js/stmichel.js) */
+  const smTake = !force && typeof stMichelOwns === 'function' && stMichelOwns(f);
+  if (photo && !smTake) {
     const pm = t.atlas[rec.a], uv = rec.uv, U = q => [uv[q * 2] / 65535, uv[q * 2 + 1] / 65535];
     for (let k = 0; k < idx.length; k += 3) {
       t.gbPhoto.tri(pm, P(idx[k]), P(idx[k + 1]), P(idx[k + 2]), U(idx[k]), U(idx[k + 1]), U(idx[k + 2]));
@@ -661,6 +663,7 @@ function addLodBuilding(gb, t, rec, R, force) {
     }
     return profile[profile.length - 1][1];
   };
+  if (smTake) { stMichelBuild(gb, t, rec, f, h, P, idx, kinds, fe, edgeHeightAt); return; }
   const ccwF = polyArea(f) > 0;
   const _bb = polyBox(f), cx = (_bb[0] + _bb[2]) / 2, cy = (_bb[1] + _bb[3]) / 2, dc = Math.hypot(cx - CENTER.x, cy - CENTER.y); /* centre and distance to the city centre (used by the facade details, were undefined here) */
   const wallPlanes = new Map();
@@ -2146,7 +2149,7 @@ function* buildTile(t, data) {
   let k = 0;
   for (const b of data.b) { addBuilding(gbB, t, b[0], b[1], b.slice(2), R); if (++k % 60 === 0) yield; }
   if (data.na) loadAtlases(t, data.na);
-  t.gbPhoto = new GB(); t.gbDrawn = new GB();
+  t.gbPhoto = new GB(); t.gbDrawn = new GB(); t.smShops = data.p || [];
   for (const rec of data.lb || []) { addLodBuilding(gbB, t, rec, R); if (++k % 80 === 0) yield; }
   if (t.stadiumRec && !buildStadium(gbB, t, data)) addLodBuilding(gbB, t, t.stadiumRec, R, true);
   t.photoG = new THREE.Group(); t.drawnG = new THREE.Group(); t.photoG.matrixAutoUpdate = t.drawnG.matrixAutoUpdate = false;
